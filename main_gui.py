@@ -1,11 +1,12 @@
 """
-AION 2 ULTIMATE ASSISTANT SUITE – v1.2 (Milestone 10: Full Backend Wiring)
+AION 2 ULTIMATE ASSISTANT SUITE – v1.3
 File: main_gui.py
-Tích hợp thực tế:
-  - License Manager: HWID thật, activate key, hiển thị trạng thái thực
-  - CDN Updater: Detect game path từ Registry, progress bar download thực
-  - DPS Meter: Live data cập nhật real-time (demo simulation khi chưa có game)
-  - Auto-Potion: Start/stop engine thực theo toggle switch
+Moi trong v1.3:
+  - Auto-Updater (tu dong kiem tra & tai ban moi tu GitHub)
+  - Telegram Notification Bot (canh bao HP/Kina qua dien thoai)
+  - Pixel Calibrator (bat toa do HP/MP bar bang chuot)
+  - Global Hotkey Manager (phim tat toan cuc khi game foreground)
+  - Windows Installer script (Inno Setup)
 """
 
 import sys, os, threading, time, tkinter as tk
@@ -14,10 +15,18 @@ from tkinter import messagebox, filedialog
 
 # ─── Backend imports ──────────────────────────────────────────────────────────
 sys.path.insert(0, os.path.dirname(__file__))
-from backend.license_manager import get_manager as get_license_mgr
-from backend.cdn_updater      import CdnUpdateService
-from backend.dps_meter        import get_meter  as get_dps_meter
-from backend.auto_potion      import get_engine as get_potion_engine, PotionProfile
+from backend.license_manager import get_manager      as get_license_mgr
+from backend.cdn_updater     import CdnUpdateService
+from backend.dps_meter       import get_meter         as get_dps_meter
+from backend.auto_potion     import get_engine        as get_potion_engine, PotionProfile
+from backend.auto_updater    import get_updater        as get_auto_updater
+from backend.hotkey_manager  import get_hotkey_manager, HotkeyManager
+try:
+    from backend.telegram_bot   import get_notifier as get_telegram
+    from backend.pixel_calibrator import PixelCalibratorWindow
+    _EXTRA_OK = True
+except Exception:
+    _EXTRA_OK = False
 
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
@@ -52,10 +61,13 @@ class Aion2AssistantApp(ctk.CTk):
         self.grid_columnconfigure(1, weight=1)
 
         # ── Backend services ───────────────────────────────────────────────────
-        self._license = get_license_mgr()
-        self._cdn     = CdnUpdateService()
-        self._dps     = get_dps_meter()
-        self._potion  = get_potion_engine()
+        self._license  = get_license_mgr()
+        self._cdn      = CdnUpdateService()
+        self._dps      = get_dps_meter()
+        self._potion   = get_potion_engine()
+        self._updater  = get_auto_updater()
+        self._hotkeys  = get_hotkey_manager()
+        self._telegram = get_telegram() if _EXTRA_OK else None
 
         # Add a default potion profile
         default_profile = PotionProfile("Default")
@@ -63,6 +75,15 @@ class Aion2AssistantApp(ctk.CTk):
 
         # Start DPS meter immediately (demo mode if no game)
         self._dps.start()
+
+        # Start hotkey manager + register defaults
+        self._hotkeys.start()
+        self._register_default_hotkeys()
+
+        # Auto-check update on startup (silent)
+        self._updater.run_check_and_update(
+            notify_cb=self._on_update_notify_silent
+        )
 
         self._current  = None
         self._views    = {}
@@ -101,6 +122,8 @@ class Aion2AssistantApp(ctk.CTk):
             ("autopotion",  "Auto-Potion Pixel"),
             ("dps",         "DPS & Kina Meter"),
             ("license",     "Ban Quyen HWID"),
+            ("settings",    "Cai Dat & Hotkeys"),
+            ("updater",     "Cap Nhat & Telegram"),
         ]
         for ri, (key, label) in enumerate(nav, start=2):
             btn = ctk.CTkButton(sb, text=label, anchor="w",
@@ -170,6 +193,8 @@ class Aion2AssistantApp(ctk.CTk):
         self._views["autopotion"]  = self._v_autopotion()
         self._views["dps"]         = self._v_dps()
         self._views["license"]     = self._v_license()
+        self._views["settings"]    = self._v_settings()
+        self._views["updater"]     = self._v_updater()
 
     def _pill(self, parent, dot, color, text, col):
         f = ctk.CTkFrame(parent, fg_color=BG_CARD2, corner_radius=20)
@@ -187,6 +212,8 @@ class Aion2AssistantApp(ctk.CTk):
             "autopotion":  "Smart Pixel Auto-Potion  &  Buff Keeper",
             "dps":         "DPS Meter  &  Combat Analytics",
             "license":     "Quan Ly Ban Quyen  KeyAuth HWID",
+            "settings":    "Cai Dat Chung  &  Global Hotkeys",
+            "updater":     "Cap Nhat Tool  &  Telegram Notifications",
         }
         if self._current:
             self._views[self._current].grid_remove()
@@ -663,7 +690,447 @@ class Aion2AssistantApp(ctk.CTk):
             self._entry_gamepath.delete(0,"end")
             self._entry_gamepath.insert(0,p.replace("/","\\"))
 
+    # ═══════════════════════════════════════════════════════════════════════════
+    # VIEW 6 – SETTINGS & HOTKEYS
+    # ═══════════════════════════════════════════════════════════════════════════
+    def _v_settings(self):
+        scroll=ctk.CTkScrollableFrame(self._host,fg_color=BG_ROOT,corner_radius=0,
+                                      scrollbar_button_color=BG_CARD2)
+
+        # ── Hotkey Manager ────────────────────────────────────────────────────
+        c1=card(scroll); c1.pack(fill="x",pady=(0,14))
+        h2(c1,"Global Hotkey Manager  (Hoat dong khi game Foreground)").pack(
+            anchor="w",padx=20,pady=(20,6))
+        body(c1,"Phim tat toan cuc hoat dong ke ca khi cua so game dang chiem toan man hinh.\n"
+             "Bam vao o nhap de doi phim tat, nhan Enter de luu.").pack(
+             anchor="w",padx=20,pady=(0,14))
+        sep(c1)
+
+        self._hotkey_rows={}
+        hk_defs=[
+            ("toggle_viet_hoa",    "CTRL+ALT+F1",  "Bat/Tat Viet Hoa"),
+            ("toggle_auto_potion", "CTRL+ALT+F2",  "Bat/Tat Auto-Potion"),
+            ("toggle_dps_meter",   "CTRL+ALT+F3",  "Hien/An DPS Overlay"),
+            ("open_suite",         "CTRL+ALT+HOME","Mo cua so AION2 Suite"),
+            ("emergency_stop",     "CTRL+ALT+END", "Dung khan cap tat ca"),
+        ]
+        tbl=ctk.CTkFrame(c1,fg_color="transparent"); tbl.pack(fill="x",padx=20,pady=(0,20))
+        for ci,h in enumerate(["Chuc nang","Phim tat hien tai","Trang thai"]):
+            ctk.CTkLabel(tbl,text=h,font=ctk.CTkFont(size=11,weight="bold"),
+                         text_color=TEXT_M).grid(row=0,column=ci,padx=16,pady=8,sticky="w")
+        tbl.grid_columnconfigure(1,weight=1)
+
+        for ri,(action,default_hk,label) in enumerate(hk_defs,start=1):
+            ctk.CTkLabel(tbl,text=label,font=ctk.CTkFont(size=12),
+                         text_color=TEXT_B).grid(row=ri,column=0,padx=16,pady=6,sticky="w")
+            ent=ctk.CTkEntry(tbl,width=200,height=30,fg_color=BG_INPUT,
+                              border_color="#1e3050",font=ctk.CTkFont(family="Consolas",size=12))
+            ent.insert(0,default_hk); ent.grid(row=ri,column=1,padx=16,pady=6,sticky="w")
+            status_lbl=ctk.CTkLabel(tbl,text="Chua dang ky",font=ctk.CTkFont(size=11),
+                                     text_color=TEXT_M)
+            status_lbl.grid(row=ri,column=2,padx=16,pady=6,sticky="w")
+            self._hotkey_rows[action]=(ent,status_lbl)
+
+        btn_row=ctk.CTkFrame(c1,fg_color="transparent"); btn_row.pack(anchor="w",padx=20,pady=(0,20))
+        ctk.CTkButton(btn_row,text="Ap dung tat ca Hotkey",height=36,
+                      fg_color=CYAN,text_color="#000",hover_color="#00aece",
+                      command=self._apply_hotkeys).grid(row=0,column=0,padx=(0,10))
+        ctk.CTkButton(btn_row,text="Huy dang ky tat ca",height=36,
+                      fg_color=BG_CARD2,hover_color="#1e3a60",
+                      command=self._clear_hotkeys).grid(row=0,column=1)
+
+        # ── Pixel Calibrator ──────────────────────────────────────────────────
+        c2=card(scroll); c2.pack(fill="x",pady=(0,14))
+        h2(c2,"Pixel Calibrator  (Bat toa do HP/MP Bar)").pack(anchor="w",padx=20,pady=(20,6))
+        body(c2,"Mo cong cu bat diem de thiet lap chinh xac vi tri thanh HP/MP tren man hinh.\n"
+             "Roi chuot len thanh HP/MP trong game va bam nut de luu toa do.").pack(
+             anchor="w",padx=20,pady=(0,14))
+        sep(c2)
+        btn2=ctk.CTkFrame(c2,fg_color="transparent"); btn2.pack(anchor="w",padx=20,pady=(0,20))
+        ctk.CTkButton(btn2,text="Mo Pixel Calibrator",height=38,width=200,
+                      fg_color=CYAN,text_color="#000",hover_color="#00aece",
+                      command=self._open_calibrator).grid(row=0,column=0,padx=(0,10))
+        self._lbl_calib_status=ctk.CTkLabel(btn2,
+            text="Chua calibrate – Auto-Potion dang dung toa do mac dinh.",
+            font=ctk.CTkFont(size=12),text_color=GOLD)
+        self._lbl_calib_status.grid(row=0,column=1,padx=(10,0))
+
+        # ── General Settings ──────────────────────────────────────────────────
+        c3=card(scroll); c3.pack(fill="x")
+        h2(c3,"Tuy Chon Chung").pack(anchor="w",padx=20,pady=(20,6))
+        sep(c3)
+        opts=ctk.CTkFrame(c3,fg_color="transparent"); opts.pack(fill="x",padx=20,pady=(4,20))
+
+        def opt_row(parent,row,label,desc,default=False):
+            sw=ctk.CTkSwitch(parent,text="",onvalue=1,offvalue=0,
+                              progress_color=CYAN,width=46)
+            sw.grid(row=row,column=0,padx=(0,16),pady=8,sticky="w")
+            if default: sw.select()
+            ctk.CTkLabel(parent,text=label,font=ctk.CTkFont(size=13,weight="bold"),
+                         text_color=TEXT_B).grid(row=row,column=1,sticky="w")
+            ctk.CTkLabel(parent,text=desc,font=ctk.CTkFont(size=11),
+                         text_color=TEXT_M).grid(row=row,column=2,padx=(20,0),sticky="w")
+            return sw
+
+        self._sw_autostart  =opt_row(opts,0,"Tu dong khoi dong voi Windows",
+                                      "Them vao Registry HKCU\\Run khi bat",False)
+        self._sw_minimize   =opt_row(opts,1,"Thu nho vao System Tray khi dong",
+                                      "Giu tool chay nen, khong thoat",True)
+        self._sw_sound      =opt_row(opts,2,"Am thanh canh bao",
+                                      "Phat tieng beep khi HP/MP thap",False)
+        self._sw_log_file   =opt_row(opts,3,"Ghi nhat ky ra file",
+                                      "Luu hoat dong vao %APPDATA%\\AION2Suite\\log.txt",True)
+
+        ctk.CTkButton(c3,text="Luu Cai Dat",height=36,width=120,
+                      fg_color=GREEN,text_color="#000",hover_color="#16a34a",
+                      command=self._save_settings).pack(anchor="w",padx=20,pady=(0,20))
+        return scroll
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    # VIEW 7 – UPDATER & TELEGRAM
+    # ═══════════════════════════════════════════════════════════════════════════
+    def _v_updater(self):
+        scroll=ctk.CTkScrollableFrame(self._host,fg_color=BG_ROOT,corner_radius=0,
+                                      scrollbar_button_color=BG_CARD2)
+
+        # ── Auto-Updater ──────────────────────────────────────────────────────
+        c1=card(scroll); c1.pack(fill="x",pady=(0,14))
+        hrow=ctk.CTkFrame(c1,fg_color="transparent"); hrow.pack(fill="x",padx=20,pady=(20,0))
+        h2(hrow,"Auto-Updater  (Tu dong cap nhat AION2_Suite.exe)").pack(side="left")
+        self._sw_auto_update=ctk.CTkSwitch(hrow,text="",onvalue=1,offvalue=0,
+                                            progress_color=CYAN,width=46)
+        self._sw_auto_update.pack(side="right"); self._sw_auto_update.select()
+
+        body(c1,"Tu dong kiem tra ban moi tren GitHub Releases moi khi khoi dong.\n"
+             "Tai va tu thay the AION2_Suite.exe, sau do tu khoi dong lai.").pack(
+             anchor="w",padx=20,pady=(8,14))
+        sep(c1)
+
+        # Version info row
+        vbox=ctk.CTkFrame(c1,fg_color=BG_CARD2,corner_radius=10)
+        vbox.pack(fill="x",padx=20,pady=(0,12))
+        vr=ctk.CTkFrame(vbox,fg_color="transparent"); vr.pack(fill="x",padx=14,pady=12)
+        ctk.CTkLabel(vr,text=f"Phien ban hien tai:  v{self._updater.current_version}",
+                     font=ctk.CTkFont(size=13,weight="bold"),text_color=CYAN).pack(side="left")
+        self._lbl_latest=ctk.CTkLabel(vr,text="Phien ban moi nhat:  Chua kiem tra",
+                                       font=ctk.CTkFont(size=12),text_color=TEXT_M)
+        self._lbl_latest.pack(side="right")
+
+        # Progress bar
+        self._upd_progress=ctk.CTkProgressBar(c1,progress_color=CYAN,height=8)
+        self._upd_progress.pack(fill="x",padx=20,pady=(0,6))
+        self._upd_progress.set(0)
+        self._lbl_upd_status=ctk.CTkLabel(c1,text="  Trang thai: San sang.",
+                                           font=ctk.CTkFont(size=12),text_color=TEXT_M,anchor="w")
+        self._lbl_upd_status.pack(fill="x",padx=20,pady=(0,8))
+
+        btn_upd=ctk.CTkFrame(c1,fg_color="transparent"); btn_upd.pack(anchor="w",padx=20,pady=(0,20))
+        self._btn_check_update=ctk.CTkButton(btn_upd,text="Kiem Tra Cap Nhat Ngay",
+                                              height=38,fg_color=CYAN,text_color="#000",
+                                              hover_color="#00aece",command=self._check_update_now)
+        self._btn_check_update.grid(row=0,column=0,padx=(0,10))
+        ctk.CTkButton(btn_upd,text="Xem Releases tren GitHub",height=38,
+                      fg_color=BG_CARD2,hover_color="#1e3a60",
+                      command=lambda: __import__("webbrowser").open(
+                          "https://github.com/your-username/aion2-assistant-suite/releases")
+                      ).grid(row=0,column=1)
+
+        # ── Telegram Bot ──────────────────────────────────────────────────────
+        c2=card(scroll); c2.pack(fill="x",pady=(0,14))
+        hrow2=ctk.CTkFrame(c2,fg_color="transparent"); hrow2.pack(fill="x",padx=20,pady=(20,0))
+        h2(hrow2,"Telegram Notification Bot").pack(side="left")
+        self._sw_telegram=ctk.CTkSwitch(hrow2,text="",onvalue=1,offvalue=0,
+                                         progress_color=CYAN,width=46)
+        self._sw_telegram.pack(side="right")
+        body(c2,"Nhan canh bao tren dien thoai qua Telegram khi:\n"
+             "HP/MP xuong thap, Kina dat muc tieu, session bi ngat ket noi.").pack(
+             anchor="w",padx=20,pady=(8,14))
+        sep(c2)
+
+        cfg=ctk.CTkFrame(c2,fg_color="transparent"); cfg.pack(fill="x",padx=20,pady=(4,8))
+        ctk.CTkLabel(cfg,text="Bot Token:",font=ctk.CTkFont(size=12),
+                     text_color=TEXT_M).grid(row=0,column=0,sticky="w",pady=6)
+        self._ent_tg_token=ctk.CTkEntry(cfg,width=380,height=32,fg_color=BG_INPUT,
+                                         border_color="#1e3050",show="*",
+                                         placeholder_text="1234567890:AAHxxxxxx...")
+        self._ent_tg_token.grid(row=0,column=1,padx=(12,0),pady=6,sticky="w")
+
+        ctk.CTkLabel(cfg,text="Chat ID:",font=ctk.CTkFont(size=12),
+                     text_color=TEXT_M).grid(row=1,column=0,sticky="w",pady=6)
+        self._ent_tg_chat=ctk.CTkEntry(cfg,width=200,height=32,fg_color=BG_INPUT,
+                                        border_color="#1e3050",
+                                        placeholder_text="VD: 123456789")
+        self._ent_tg_chat.grid(row=1,column=1,padx=(12,0),pady=6,sticky="w")
+
+        body(c2,"Tao Bot: Nhan tin @BotFather tren Telegram → /newbot\n"
+             "Lay Chat ID: Nhan tin @userinfobot → forward tin cua ban.").pack(
+             anchor="w",padx=20,pady=(4,8))
+
+        btn_tg=ctk.CTkFrame(c2,fg_color="transparent"); btn_tg.pack(anchor="w",padx=20,pady=(0,20))
+        ctk.CTkButton(btn_tg,text="Luu & Kiem Tra Ket Noi",height=36,
+                      fg_color=CYAN,text_color="#000",hover_color="#00aece",
+                      command=self._save_telegram_config).grid(row=0,column=0,padx=(0,10))
+        ctk.CTkButton(btn_tg,text="Gui tin nhan test",height=36,
+                      fg_color=BG_CARD2,hover_color="#1e3a60",
+                      command=self._send_telegram_test).grid(row=0,column=1)
+
+        self._lbl_tg_status=ctk.CTkLabel(c2,text="",font=ctk.CTkFont(size=12),
+                                          text_color=TEXT_M)
+        self._lbl_tg_status.pack(anchor="w",padx=20,pady=(0,16))
+
+        # ── Alert thresholds ──────────────────────────────────────────────────
+        c3=card(scroll); c3.pack(fill="x")
+        h2(c3,"Nguong Canh Bao Telegram").pack(anchor="w",padx=20,pady=(20,6))
+        sep(c3)
+        al=ctk.CTkFrame(c3,fg_color="transparent"); al.pack(fill="x",padx=20,pady=(4,20))
+        al.grid_columnconfigure((1,3),weight=1)
+
+        for ri,(lbl,default,unit) in enumerate([
+            ("Canh bao HP xuong duoi:", "30", "%"),
+            ("Canh bao MP xuong duoi:", "20", "%"),
+            ("Thong bao Kina dat:",     "1000000","K"),
+        ]):
+            ctk.CTkLabel(al,text=lbl,font=ctk.CTkFont(size=12),
+                         text_color=TEXT_M).grid(row=ri,column=0,padx=(0,12),pady=8,sticky="w")
+            ent=ctk.CTkEntry(al,width=100,height=30,fg_color=BG_INPUT,border_color="#1e3050")
+            ent.insert(0,default); ent.grid(row=ri,column=1,pady=8,sticky="w")
+            ctk.CTkLabel(al,text=unit,font=ctk.CTkFont(size=12),
+                         text_color=TEXT_M).grid(row=ri,column=2,padx=(8,40),pady=8,sticky="w")
+
+        return scroll
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    # HOTKEY HANDLERS
+    # ═══════════════════════════════════════════════════════════════════════════
+    def _register_default_hotkeys(self):
+        """Dang ky cac hotkey mac dinh khi khoi dong."""
+        defs=[
+            ("toggle_auto_potion","CTRL+ALT+F2", self._hotkey_toggle_potion),
+            ("emergency_stop",    "CTRL+ALT+END",self._hotkey_emergency_stop),
+            ("open_suite",        "CTRL+ALT+HOME",lambda: self.after(0, self.deiconify)),
+        ]
+        for action,hk,cb in defs:
+            self._hotkeys.register(action,hk,cb,action)
+
+    def _hotkey_toggle_potion(self):
+        """Goi tu Global Hotkey – bat/tat Auto-Potion."""
+        def _do():
+            if self._potion._running:
+                self._potion.stop()
+            else:
+                self._potion.start()
+        self.after(0,_do)
+
+    def _hotkey_emergency_stop(self):
+        """Dung khan cap tat ca engine."""
+        self._potion.stop()
+        self._dps.stop()
+        print("[HotkeyEmergency] Da dung tat ca engine!")
+
+    def _apply_hotkeys(self):
+        """Doc tat ca o nhap va re-register hotkeys."""
+        self._hotkeys.unregister_all()
+        success=0
+        for action,(ent,status_lbl) in self._hotkey_rows.items():
+            hk=ent.get().strip().upper()
+            cb=getattr(self,f"_hotkey_{action}",lambda: None)
+            ok=self._hotkeys.register(action,hk,cb,action)
+            if ok:
+                status_lbl.configure(text="Da dang ky",text_color=GREEN)
+                success+=1
+            else:
+                status_lbl.configure(text="Loi dang ky",text_color=RED)
+        messagebox.showinfo("Hotkeys",f"Da dang ky thanh cong {success}/{len(self._hotkey_rows)} hotkeys!")
+
+    def _clear_hotkeys(self):
+        self._hotkeys.unregister_all()
+        for action,(ent,lbl) in self._hotkey_rows.items():
+            lbl.configure(text="Chua dang ky",text_color=TEXT_M)
+        messagebox.showinfo("Hotkeys","Da huy dang ky tat ca hotkeys.")
+
+    def _open_calibrator(self):
+        """Mo cua so Pixel Calibrator popup."""
+        if not _EXTRA_OK:
+            messagebox.showwarning("Loi","pixel_calibrator.py chua san sang. Kiem tra file backend.")
+            return
+        try:
+            win=PixelCalibratorWindow(self)
+            win.focus()
+            self._lbl_calib_status.configure(
+                text="Calibrator dang mo – roi chuot len thanh HP/MP trong game.",
+                text_color=CYAN)
+        except Exception as e:
+            messagebox.showerror("Loi",f"Khong mo duoc Calibrator: {e}")
+
+    def _save_settings(self):
+        import json,os
+        cfg={
+            "autostart":  self._sw_autostart.get()==1,
+            "minimize_to_tray": self._sw_minimize.get()==1,
+            "sound_alert":self._sw_sound.get()==1,
+            "log_to_file":self._sw_log_file.get()==1,
+        }
+        cfg_path=os.path.join(os.getenv("APPDATA",""),"AION2Suite","config.json")
+        os.makedirs(os.path.dirname(cfg_path),exist_ok=True)
+        with open(cfg_path,"w") as f:
+            json.dump(cfg,f,indent=2)
+
+        # Xu ly autostart Registry
+        if cfg["autostart"]:
+            import winreg
+            exe=__import__("sys").executable
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                    r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+                    0,winreg.KEY_SET_VALUE) as key:
+                    winreg.SetValueEx(key,"AION2Suite",0,winreg.REG_SZ,f'"{exe}"')
+            except Exception:
+                pass
+        else:
+            import winreg
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                    r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+                    0,winreg.KEY_SET_VALUE) as key:
+                    winreg.DeleteValue(key,"AION2Suite")
+            except Exception:
+                pass
+
+        messagebox.showinfo("Cai dat","Da luu cai dat thanh cong!")
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    # UPDATER HANDLERS
+    # ═══════════════════════════════════════════════════════════════════════════
+    def _on_update_notify_silent(self,has_update,info):
+        """Goi luc khoi dong – chi hien badge neu co ban moi."""
+        if has_update and info:
+            self.after(0,lambda: self._lbl_latest.configure(
+                text=f"Co ban moi: v{info['version']}  →  Vao tab Cap Nhat!",
+                text_color=GOLD))
+
+    def _check_update_now(self):
+        self._btn_check_update.configure(state="disabled",text="Dang kiem tra...")
+        self._upd_progress.set(0)
+
+        def _progress(pct,msg):
+            self.after(0,lambda: [
+                self._upd_progress.set(pct/100),
+                self._lbl_upd_status.configure(text=f"  {msg}",text_color=GOLD)
+            ])
+
+        def _notify(has_update,info):
+            if has_update and info:
+                def _ask():
+                    self._lbl_latest.configure(
+                        text=f"Phien ban moi nhat:  v{info['version']}",
+                        text_color=GREEN)
+                    self._btn_check_update.configure(state="normal",
+                                                      text="Kiem Tra Cap Nhat Ngay")
+                    if messagebox.askyesno("Cap nhat moi",
+                        f"Co ban moi v{info['version']}!\n\n"
+                        f"Thay doi:\n{info.get('release_notes','')[:300]}\n\n"
+                        "Ban co muon tai va cap nhat ngay?"):
+                        self._download_and_apply(info,_progress)
+                self.after(0,_ask)
+            else:
+                def _no_update():
+                    self._lbl_latest.configure(
+                        text=f"Phien ban moi nhat:  v{self._updater.current_version}  (Da moi nhat)",
+                        text_color=GREEN)
+                    self._lbl_upd_status.configure(
+                        text="  Ban dang dung phien ban moi nhat.",text_color=GREEN)
+                    self._upd_progress.set(1)
+                    self._btn_check_update.configure(state="normal",
+                                                      text="Kiem Tra Cap Nhat Ngay")
+                self.after(0,_no_update)
+
+        self._updater.run_check_and_update(notify_cb=_notify,progress_cb=_progress)
+
+    def _download_and_apply(self,info,progress_cb):
+        def _done(ok,tmp_path,_info):
+            if ok and tmp_path:
+                def _restart():
+                    if messagebox.askyesno("Hoan thanh",
+                        "Da tai xong! App se tu dong khoi dong lai de ap dung ban moi.\nBan co muon khoi dong lai ngay?"):
+                        self._updater.apply_update(tmp_path)
+                        self.after(1500,self.destroy)
+                self.after(0,_restart)
+            else:
+                self.after(0,lambda: messagebox.showerror("Loi","Tai file that bai. Vui long thu lai sau."))
+        self._updater.download_update(info,progress_cb=progress_cb,done_cb=_done)
+
+    # ═══════════════════════════════════════════════════════════════════════════
+    # TELEGRAM HANDLERS
+    # ═══════════════════════════════════════════════════════════════════════════
+    def _save_telegram_config(self):
+        token=self._ent_tg_token.get().strip()
+        chat_id=self._ent_tg_chat.get().strip()
+        if not token or not chat_id:
+            messagebox.showwarning("Thieu thong tin","Vui long nhap Bot Token va Chat ID!")
+            return
+
+        if self._telegram:
+            self._telegram.bot_token=token
+            self._telegram.chat_id=chat_id
+
+        # Luu vao config
+        import json,os
+        cfg_path=os.path.join(os.getenv("APPDATA",""),"AION2Suite","telegram.json")
+        os.makedirs(os.path.dirname(cfg_path),exist_ok=True)
+        with open(cfg_path,"w") as f:
+            json.dump({"token":token,"chat_id":chat_id},f)
+
+        self._lbl_tg_status.configure(text="Da luu cau hinh. Dang kiem tra ket noi...",
+                                       text_color=GOLD)
+        if self._telegram:
+            threading.Thread(target=self._test_telegram_connection,daemon=True).start()
+        else:
+            self._lbl_tg_status.configure(
+                text="Luu thanh cong (telegram_bot.py chua tai duoc – kiem tra backend).",
+                text_color=GOLD)
+
+    def _test_telegram_connection(self):
+        try:
+            ok=self._telegram.send_message(
+                "AION 2 Suite da ket noi thanh cong!\n"
+                "Bot Telegram dang hoat dong va san sang gui canh bao."
+            )
+            def _ui():
+                if ok:
+                    self._lbl_tg_status.configure(
+                        text="Ket noi thanh cong! Bot da gui tin nhan kiem tra.",
+                        text_color=GREEN)
+                    if self._sw_telegram.get()==1:
+                        self._telegram.start_polling(
+                            lambda cmd,args: print(f"[Telegram cmd] {cmd} {args}"))
+                else:
+                    self._lbl_tg_status.configure(
+                        text="Ket noi that bai. Kiem tra lai Token va Chat ID.",
+                        text_color=RED)
+            self.after(0,_ui)
+        except Exception as e:
+            self.after(0,lambda: self._lbl_tg_status.configure(
+                text=f"Loi: {e}",text_color=RED))
+
+    def _send_telegram_test(self):
+        if not self._telegram:
+            messagebox.showwarning("Loi","telegram_bot.py chua san sang!")
+            return
+        token=self._ent_tg_token.get().strip()
+        chat_id=self._ent_tg_chat.get().strip()
+        if not token or not chat_id:
+            messagebox.showwarning("Thieu thong tin","Nhap Token va Chat ID truoc!")
+            return
+        self._telegram.bot_token=token
+        self._telegram.chat_id=chat_id
+        threading.Thread(target=lambda: self._telegram.send_message(
+            "Test tu AION 2 Suite!\n"
+            "DPS hien tai: 12,450 | Kina/h: 2,230,000 | HP: 85%"
+        ),daemon=True).start()
+        messagebox.showinfo("Test","Da gui tin nhan test! Kiem tra Telegram cua ban.")
+
 
 if __name__=="__main__":
     app=Aion2AssistantApp()
     app.mainloop()
+
