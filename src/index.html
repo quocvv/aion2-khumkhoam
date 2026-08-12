@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AION 2 Ultimate Assistant Suite v1.0</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-container">
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div class="brand-text">
+        <h1>AION 2 SUITE</h1>
+        <span>GLOBAL EDITION</span>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <div class="nav-item active" data-view="view-locres">
+        <span class="icon">🌐</span>
+        <span>Việt Hóa Native</span>
+      </div>
+      <div class="nav-item" data-view="view-multiclient">
+        <span class="icon">🖥️</span>
+        <span>Quản Lý Multi-Tab</span>
+      </div>
+      <div class="nav-item" data-view="view-autopotion">
+        <span class="icon">🧪</span>
+        <span>Auto-Potion Pixel</span>
+      </div>
+      <div class="nav-item" data-view="view-dps">
+        <span class="icon">📊</span>
+        <span>DPS & Kina Meter</span>
+      </div>
+      <div class="nav-item" data-view="view-license">
+        <span class="icon">🔑</span>
+        <span>Bản Quyền HWID</span>
+      </div>
+    </nav>
+
+    <div class="license-card">
+      <div class="license-header">
+        <span>VIP LICENSE ACTIVE</span>
+        <span>✓ ONLINE</span>
+      </div>
+      <div class="license-body">
+        Hạn sử dụng: 30 Ngày (Hết hạn 12/09/2026)<br>
+        HWID: <code>A2-98F4-X71A-88B2</code>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="main-content">
+    <!-- TOP BAR -->
+    <header class="top-bar">
+      <div class="page-title" id="page-title-text">
+        <span>🌐</span> <span>Mod Việt Hóa Native (Unreal Engine 5)</span>
+      </div>
+      <div class="status-pills">
+        <div class="pill">
+          <div class="dot"></div>
+          <span>Game Detect: Ready</span>
+        </div>
+        <div class="pill">
+          <div class="dot"></div>
+          <span>Anti-Cheat Bypass: Active</span>
+        </div>
+        <div class="pill">
+          <div class="dot warning"></div>
+          <span>Client Tabs: 2 Active</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEWS WRAPPER -->
+    <div class="view-container">
+
+      <!-- VIEW 1: NATIVE LOCRES PATCHER -->
+      <section class="view-section active" id="view-locres">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-num">100%</span>
+            <span class="stat-label">Độ hoàn thiện Việt Hóa UI</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num">UE5 LocRes</span>
+            <span class="stat-label">Công nghệ Nạp Mod</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num">v2.4.1</span>
+            <span class="stat-label">Phiên bản Bản Dịch mới nhất</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num">0 ms</span>
+            <span class="stat-label">Độ trễ Lag (Direct Native)</span>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>🚀</span> <span>Tự Động Nạp Bản Việt Hóa Native vào AION 2</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-locres" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="card-desc">
+            Công nghệ nạp file <code>AION2_VN_P.pak</code> trực tiếp vào thư mục <code>Content\Paks\~mods\</code> của game. Giao diện, nhiệm vụ, kỹ năng và tên vật phẩm sẽ hiển thị 100% Tiếng Việt chuẩn native mượt mà.
+          </p>
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <button class="btn-primary" id="btn-patch-now">
+              <span>⚡</span> <span>Bật Việt Hóa 1-Click</span>
+            </button>
+            <button class="btn-secondary" id="btn-check-cdn">
+              <span>🔄</span> <span>Kiểm tra Cập nhật CDN</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>💬</span> <span>Live Chat Translator Overlay (Dịch Kênh Chat Real-time)</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-overlay" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="card-desc">
+            Cửa sổ phụ trong suốt chụp màn hình khu vực kênh Chat (DXGI Desktop Duplication + Windows.Media.Ocr) để dịch tin nhắn giữa các người chơi quốc tế sang Tiếng Việt ngay lập tức.
+          </p>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MULTI-CLIENT MANAGER -->
+      <section class="view-section" id="view-multiclient">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>🖥️</span> <span>Quản Lý Multi-Tab Windows Concurrent User Sessions</span>
+            </div>
+            <button class="btn-primary" id="btn-add-tab">
+              <span>➕</span> <span>Mở Thêm Tab Game Mới</span>
+            </button>
+          </div>
+          <p class="card-desc">
+            Sử dụng cơ chế Windows Terminal Services cách ly từng User Session độc lập để vượt qua Anti-Cheat NCSoft (PURPLE Guard / NGUARD). Mỗi tab được gán SOCKS5 Proxy riêng biệt.
+          </p>
+
+          <div class="tab-monitor-grid" id="grid-tab-container">
+            <!-- TAB 1 -->
+            <div class="tab-monitor-card">
+              <div class="tab-badge">Tab #1 (Session-01) - Main Acc</div>
+              <div class="tab-screen-preview">
+                <span style="font-size: 28px;">🎮</span>
+                <span style="position: absolute; bottom: 8px; font-size: 11px; color: var(--accent-neon-green);">FPS: 60 | Proxy: 103.88.x.x (Active)</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+                <span>Kina cày: 1.250.000</span>
+                <button class="btn-secondary" style="padding: 4px 10px; font-size: 11px;">Focus Tab</button>
+              </div>
+            </div>
+
+            <!-- TAB 2 -->
+            <div class="tab-monitor-card">
+              <div class="tab-badge">Tab #2 (Session-02) - Alt Farm 1</div>
+              <div class="tab-screen-preview">
+                <span style="font-size: 28px;">🎮</span>
+                <span style="position: absolute; bottom: 8px; font-size: 11px; color: var(--accent-gold);">FPS: 5 (Background Mode) | Proxy: 45.124.x.x</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px;">
+                <span>Kina cày: 980.000</span>
+                <button class="btn-secondary" style="padding: 4px 10px; font-size: 11px;">Focus Tab</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: AUTO-POTION PIXEL -->
+      <section class="view-section" id="view-autopotion">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>🧪</span> <span>Smart Pixel Auto-Potion & Buff Keeper</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-potion" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="card-desc">
+            Đọc màu sắc Pixel trên thanh HP/MP màn hình (100% An toàn, không can thiệp bộ nhớ game). Tự động giả lập phím bơm máu/mana với khoảng trễ ngẫu nhiên giống người thật (Humanized Delay).
+          </p>
+          <div class="grid-2">
+            <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: 12px; border: 1px solid var(--border-glass);">
+              <h4 style="font-size: 14px; margin-bottom: 10px; color: var(--accent-danger);">❤️ Tự Bơm Máu (Auto HP Potion)</h4>
+              <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Kích hoạt khi HP dưới <strong>50%</strong> $\rightarrow$ Phím bấm: <code>[1]</code></p>
+              <input type="range" min="10" max="90" value="50" style="width: 100%;">
+            </div>
+
+            <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: 12px; border: 1px solid var(--border-glass);">
+              <h4 style="font-size: 14px; margin-bottom: 10px; color: var(--accent-cyan);">💙 Tự Bơm Mana (Auto MP Potion)</h4>
+              <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Kích hoạt khi MP dưới <strong>30%</strong> $\rightarrow$ Phím bấm: <code>[2]</code></p>
+              <input type="range" min="10" max="90" value="30" style="width: 100%;">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: DPS & KINA METER -->
+      <section class="view-section" id="view-dps">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>📊</span> <span>Integrated DPS Meter & Combat Log Parser</span>
+            </div>
+          </div>
+          <p class="card-desc">
+            Phân tích tệp nhật ký trận đánh (Combat Log) hiển thị chỉ số sát thương (DPS) và lượng hồi máu thực tế.
+          </p>
+          <div style="background: rgba(0,0,0,0.4); padding: 16px; border-radius: 12px; font-family: monospace; font-size: 13px;">
+            <div style="color: var(--accent-neon-green);">#1 [Assassin] PlayerOne: 12,450 DPS (45.2%)</div>
+            <div style="color: var(--accent-cyan);">#2 [Sorcerer] MainMage: 9,820 DPS (35.6%)</div>
+            <div style="color: var(--accent-gold);">#3 [Cleric] HealGod: 2,100 DPS (7.6%) | HPS: 8,400</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: LICENSE & HWID -->
+      <section class="view-section" id="view-license">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>🔑</span> <span>Quản Lý Bản Quyền KeyAuth HWID</span>
+            </div>
+          </div>
+          <p class="card-desc">
+            Nhập mã Key bản quyền được cấp từ Bot Telegram/Discord tự động. Mỗi key gắn liền với 1 HWID máy tính.
+          </p>
+          <div style="display: flex; gap: 12px; max-width: 500px;">
+            <input type="text" placeholder="Nhập License Key (VD: A2VIP-XXXX-YYYY-ZZZZ)" style="flex: 1; padding: 12px; background: rgba(0,0,0,0.4); border: 1px solid var(--border-glass); border-radius: 8px; color: white;">
+            <button class="btn-primary">Kích Hoạt Key</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
