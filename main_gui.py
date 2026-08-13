@@ -59,6 +59,12 @@ except Exception:
     _TELEGRAM_OK = False
 
 try:
+    from backend.multi_client import get_manager as get_multi_client
+    _MULTI_CLIENT_OK = True
+except Exception:
+    _MULTI_CLIENT_OK = False
+
+try:
     from backend.pixel_calibrator import PixelCalibratorWindow
     _CALIBRATOR_OK = True
 except Exception:
@@ -125,6 +131,7 @@ class Aion2AssistantApp(ctk.CTk):
         self._updater  = get_auto_updater() if _UPDATER_OK  else None
         self._hotkeys  = get_hotkey_manager()if _HOTKEY_OK  else None
         self._telegram = get_telegram()     if _TELEGRAM_OK else None
+        self._multi_client = get_multi_client(log_callback=self._append_potion_log) if _MULTI_CLIENT_OK else None
 
         # State flags
         self._patch_active   = False
@@ -417,6 +424,13 @@ class Aion2AssistantApp(ctk.CTk):
         return scroll
 
     def _add_tab(self, name=None, proxy="Auto", fps=60, kina="0"):
+        if self._multi_client:
+            if self._tab_count > 0: # Acc dau tien la demo
+                session = self._multi_client.launch_from_purple(label=name)
+                if not session:
+                    messagebox.showerror("Multi-Client", "Khong tim thay tham so khoi dong tu PURPLE!\nVui long mo PURPLE va bam 'Start Game' acc hien tai truoc.")
+                    return
+        
         self._tab_count += 1
         n   = name or f"Alt Farm {self._tab_count - 1}"
         row = (self._tab_count - 1) // 2; col = (self._tab_count - 1) % 2
@@ -496,6 +510,10 @@ class Aion2AssistantApp(ctk.CTk):
         return scroll
 
     def _append_log(self, msg: str):
+        # Alias for backward compatibility
+        self._append_potion_log(msg)
+
+    def _append_potion_log(self, msg: str):
         def _do():
             self._log_box.configure(state="normal")
             self._log_box.insert("end", f"{time.strftime('%H:%M:%S')}  {msg}\n")
